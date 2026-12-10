@@ -1,0 +1,545 @@
+<title>Shop Platform Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one reading column; the change finder is the working tool, everything else supports it */
+:root{
+  --bg:#f3f7f6;--surface:#fff;--fg:#14262a;--muted:#536a6e;--line:#d3dfde;
+  --accent:#006d77;--soft:#dceeed;--warn:#8f4300;--warn-soft:#fcecd9;--bad:#a3263a;--bad-soft:#fbe5e8;
+  --display:"Space Grotesk",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1719;--surface:#142124;--fg:#e1eceb;--muted:#9bb0b2;--line:#2a3d40;
+  --accent:#62c9cf;--soft:#173539;--warn:#f3b06c;--warn-soft:#38260f;--bad:#ff9aa8;--bad-soft:#3b1a20;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1719;--surface:#142124;--fg:#e1eceb;--muted:#9bb0b2;--line:#2a3d40;
+  --accent:#62c9cf;--soft:#173539;--warn:#f3b06c;--warn-soft:#38260f;--bad:#ff9aa8;--bad-soft:#3b1a20;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body);padding-block:36px 72px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:52px}
+header,section{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+section{scroll-margin-top:20px}
+h1,h2,h3{font-family:var(--display);line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:2.2rem}h2{font-size:1.5rem}h3{font-size:1.08rem}
+p,ul,ol{margin:0;max-width:70ch}ul,ol{padding-left:22px}li+li{margin-top:6px}
+a{color:var(--accent)}
+code{font:.87em var(--mono);background:var(--soft);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+pre{margin:0;padding:16px;background:var(--surface);border:1px solid var(--line);overflow-x:auto;font:.84rem/1.6 var(--mono)}
+pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px}
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.92rem}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{color:var(--muted);font-weight:600;font-size:.84rem}
+.note{background:var(--warn-soft);padding:14px 16px;display:grid;gap:4px}
+.note strong{color:var(--warn)}
+.muted{color:var(--muted)}
+.finder{display:grid;gap:12px}
+.finder label{font-weight:600}
+.finder input{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--muted);padding:10px 12px;width:100%;max-width:440px}
+a:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#changes{display:grid;border-top:2px solid var(--fg)}
+.change{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:8px 28px;padding:16px 0;border-bottom:1px solid var(--line)}
+.change dl{margin:0;display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 12px;font-size:.93rem}
+.change dt{color:var(--muted)}.change dd{margin:0;min-width:0}
+.tag{display:inline-block;font:500 .78rem var(--mono);padding:3px 8px;margin-top:8px;background:var(--soft);color:var(--accent)}
+.tag.major{background:var(--bad-soft);color:var(--bad)}.tag.none{background:var(--warn-soft);color:var(--warn)}
+.stages{list-style:none;padding:0;max-width:none;counter-reset:s;display:grid}
+.stages li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);padding:14px 0;border-bottom:1px solid var(--line);margin:0}
+.stages li::before{content:counter(s);font:700 1.2rem var(--display);color:var(--accent)}
+.stages div{display:grid;gap:4px}
+@media(max-width:640px){.change{grid-template-columns:minmax(0,1fr)}h1{font-size:1.8rem}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Shop Platform Blueprint</h1>
+  <p>A small Node.js shop, and the system that tests, signs and deploys it. There are 8 repos and one shared <code>actions</code> repo. No cloud keys or personal tokens are stored in GitHub.</p>
+  <p class="muted">Replace <code>ORG</code> with your GitHub organization name. Facts and prices were checked or estimated in December 2026.</p>
+  <nav aria-label="Sections"><a href="#build">What you build</a><a href="#app">Shop features</a><a href="#flow">How a change ships</a><a href="#actions">The actions repo</a><a href="#change">Where to change things</a><a href="#auto">What is automatic</a><a href="#security">Security</a><a href="#auth0">Auth0</a><a href="#cost">Cost</a><a href="#reliable">Keeping it reliable</a><a href="#stages">Build order</a><a href="#decisions">Decisions</a></nav>
+</header>
+
+<section id="build">
+  <h2>What you build</h2>
+  <p>A small shop with real shop rules. Admins create categories, add products and manage stock. Customers search, fill a cart and pay with a test card. Stock goes down exactly once per sale, even when two people buy the last item at the same moment.</p>
+  <pre class="mermaid">
+flowchart LR
+  W["web-app"] --> G["Gateway"]
+  A["admin-app"] --> G
+  W -. login .-> Z["Auth0"]
+  A -. login .-> Z
+  G --> C["catalog-service"]
+  G --> O["order-service"]
+  O -- "reserve stock" --> C
+  C --> P1[("catalog DB")]
+  O --> P2[("orders DB")]
+  O --> E["Order events"]
+  E --> C
+  E --> N["notification-service"]
+  N --> M["Mailpit inbox"]
+  </pre>
+  <div class="tw"><table>
+    <thead><tr><th>Repo</th><th>What is inside</th><th>Built with</th></tr></thead>
+    <tbody>
+      <tr><td><code>web-app</code></td><td>Customer shop: browse, search, cart, checkout, my orders</td><td>React, TypeScript, Vite, nginx</td></tr>
+      <tr><td><code>admin-app</code></td><td>Categories, products, stock, orders, sales dashboard</td><td>React, TypeScript, Vite, nginx</td></tr>
+      <tr><td><code>catalog-service</code></td><td>Categories, products, images, search, stock</td><td>Node.js, TypeScript, Fastify, Postgres</td></tr>
+      <tr><td><code>order-service</code></td><td>Cart, addresses, checkout, test payments, orders</td><td>Node.js, TypeScript, Fastify, Postgres</td></tr>
+      <tr><td><code>notification-service</code></td><td>Order emails and low-stock emails</td><td>Node.js, TypeScript</td></tr>
+      <tr><td><code>actions</code></td><td>Shared workflows, released as <code>v1</code></td><td>GitHub Actions</td></tr>
+      <tr><td><code>k8s-manifests</code></td><td>What runs in dev, staging and prod</td><td>Kustomize, Argo CD, Kyverno</td></tr>
+      <tr><td><code>infra</code></td><td>AWS, Auth0 and GitHub settings</td><td>Terraform, SOPS</td></tr>
+    </tbody>
+  </table></div>
+  <p>There's no <code>user-service</code>. Auth0 already stores users, and addresses belong with orders, which keeps the total at 8 repos.</p>
+  <p><strong>On your Mac:</strong> one <code>kind</code> cluster, with dev, staging and prod as namespaces. Postgres, ElasticMQ (an SQS-compatible queue), MinIO (S3-compatible image storage) and Mailpit (catches emails) run inside it. <strong>On EKS days:</strong> the same images use real SQS, SNS, S3, Pod Identity and API Gateway.</p>
+</section>
+
+<section id="app">
+  <h2>The shop's features</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Who</th><th>Can do</th></tr></thead>
+    <tbody>
+      <tr><td>Visitor</td><td>Browse categories. Search, including small typos. Filter by price, in stock and the category's own fields, such as storage for phones. Sort by newest or price. See product pages with photos. Add to a cart that stays in the browser.</td></tr>
+      <tr><td>Customer</td><td>Log in, and the browser cart joins the saved cart. Save addresses. Check out and pay with a test card. See order history and status. Cancel before shipping. Get emails when an order is placed, shipped or cancelled.</td></tr>
+      <tr><td>Admin</td><td>Create categories two levels deep, each with its own fields. Add products as drafts, upload photos and publish. Add stock, or correct it with a reason. See stock history and the low-stock list. Mark orders shipped or delivered. Cancel and refund. See today's sales and orders by status.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Only admins add products. A marketplace where anyone can sell is left out, because it doubles the rules without teaching new DevOps.</p>
+
+  <h3>Categories with their own fields</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Category</th><th>Its fields</th><th>Example product</th></tr></thead>
+    <tbody>
+      <tr><td>Electronics › Phones</td><td>storage: 128 / 256 / 512 GB, colour</td><td>Pixel 9, 256 GB, black</td></tr>
+      <tr><td>Electronics › Headphones</td><td>type: in-ear / over-ear, wireless: yes / no</td><td>Sony WH-1000XM6</td></tr>
+      <tr><td>Clothing › T-shirts</td><td>size: S to XL, colour, fabric</td><td>Plain tee, M, white, cotton</td></tr>
+      <tr><td>Books › Fiction</td><td>author, language, pages</td><td>The Hobbit, English</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>The admin form shows the right fields for the chosen category, and the API rejects a product whose fields don't match its category.</li>
+    <li>The shop builds its filter list from the category's fields, so a new category needs no code change.</li>
+    <li>A category that still has products can't be deleted (<code>409 Conflict</code>). Products must be moved first.</li>
+    <li>Each colour or size is its own product with its own stock. One product with variants is a later extra.</li>
+  </ul>
+
+  <h3>How stock works</h3>
+  <p>Each product has two numbers: <strong>on hand</strong> (in the warehouse) and <strong>reserved</strong> (held for unpaid orders). Customers can buy <code>on hand − reserved</code>. Every change also writes a row to the stock history, so the numbers can always be explained.</p>
+  <pre class="mermaid">
+sequenceDiagram
+  participant Cu as Customer
+  participant O as order-service
+  participant C as catalog-service
+  participant N as notification-service
+  Cu->>O: Place order (Idempotency-Key)
+  O->>C: Reserve 2 × Pixel 9
+  C->>C: reserved +2, only if 2 are free
+  C-->>O: Reserved, or 409 sold out
+  O-->>Cu: Pay within 15 minutes
+  Cu->>O: Pay with test card
+  O->>O: Order PAID + event in outbox
+  O-)C: order.paid
+  C->>C: on hand −2, reserved −2
+  O-)N: order.paid
+  N->>Cu: Confirmation email
+  </pre>
+<pre><code>-- One statement, so two buyers can't both take the last item
+UPDATE inventory
+   SET reserved = reserved + $qty
+ WHERE product_id = $id
+   AND on_hand - reserved >= $qty;
+-- 0 rows changed means sold out: undo the whole order</code></pre>
+  <div class="tw"><table>
+    <thead><tr><th>What happens</th><th>What the system does</th></tr></thead>
+    <tbody>
+      <tr><td>Two people buy the last item together</td><td>The database lets exactly one reservation through. The other person sees "Sold out".</td></tr>
+      <tr><td>Payment fails</td><td>The order stays unpaid and the customer can try again. The stock stays held.</td></tr>
+      <tr><td>Customer never pays</td><td>After 15 minutes a job cancels the order and frees the stock.</td></tr>
+      <tr><td>Customer clicks "Place order" twice</td><td>The same <code>Idempotency-Key</code> returns the first order. No second order is created.</td></tr>
+      <tr><td>Admin cancels a paid order</td><td>A test refund, then stock is returned with the reason "return".</td></tr>
+      <tr><td>Price changes while it sits in a cart</td><td>Checkout uses the new price and says so. The order keeps the price that was paid.</td></tr>
+      <tr><td>Product is unpublished while in a cart</td><td>The cart marks it unavailable and checkout skips it.</td></tr>
+      <tr><td>An event arrives twice</td><td>Readers record each event ID, so a repeat changes nothing.</td></tr>
+      <tr><td>Stock drops below its limit</td><td>A <code>stock.low</code> event, and the admin gets an email.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Order statuses</h3>
+  <pre class="mermaid">
+stateDiagram-v2
+  [*] --> PENDING_PAYMENT
+  PENDING_PAYMENT --> PAID: test payment works
+  PENDING_PAYMENT --> CANCELLED: customer cancels or 15 min pass
+  PAID --> SHIPPED: admin
+  PAID --> CANCELLED: admin refunds
+  SHIPPED --> DELIVERED: admin
+  DELIVERED --> [*]
+  CANCELLED --> [*]
+  </pre>
+  <p>Test cards: <code>4242 4242 4242 4242</code> works and <code>4000 0000 0000 0002</code> is declined. No real payment provider is used.</p>
+
+  <h3>Events</h3>
+  <p><code>order.placed</code>, <code>order.paid</code>, <code>order.cancelled</code>, <code>order.shipped</code> and <code>stock.low</code>. Each is written to an <strong>outbox</strong> table in the same database transaction as the change, then sent, so an order is never saved without its event. Two services read order events, so EKS uses SNS to copy each one into two SQS queues. On your Mac, the sender writes to both ElasticMQ queues.</p>
+
+  <h3>Main API</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Service</th><th>Endpoints</th><th>Who</th></tr></thead>
+    <tbody>
+      <tr><td>catalog</td><td><code>GET /categories</code>, <code>GET /products?category=&amp;q=&amp;minPrice=&amp;inStock=&amp;cursor=</code>, <code>GET /products/{slug}</code></td><td>Anyone</td></tr>
+      <tr><td>catalog</td><td><code>POST/PATCH /categories</code>, <code>POST/PATCH /products</code>, <code>POST /products/{id}/images</code>, <code>POST /products/{id}/stock</code>, <code>GET /products/{id}/stock-history</code></td><td>Admin</td></tr>
+      <tr><td>catalog</td><td><code>POST /reservations</code></td><td>order-service only (machine token)</td></tr>
+      <tr><td>orders</td><td><code>GET/PUT /cart</code>, <code>/addresses</code>, <code>POST /orders</code>, <code>POST /orders/{id}/pay</code>, <code>POST /orders/{id}/cancel</code>, <code>GET /orders</code></td><td>Customer</td></tr>
+      <tr><td>orders</td><td><code>GET /admin/orders</code>, <code>POST /admin/orders/{id}/status</code>, <code>GET /admin/stats</code></td><td>Admin</td></tr>
+    </tbody>
+  </table></div>
+  <p>Only order-service can reserve stock. It gets an Auth0 machine-to-machine token with the <code>reserve:stock</code> permission. Customers' tokens don't have it.</p>
+
+  <h3>Backend standards</h3>
+  <ul>
+    <li>One zod schema per request checks the input and generates the OpenAPI file, so the docs can't drift from the code.</li>
+    <li>Drizzle for database access and migrations. Each service has its own database.</li>
+    <li>Money is stored as whole paise (<code>129900</code>), never as decimals.</li>
+    <li>Errors use the standard <code>application/problem+json</code> format with a clear message.</li>
+    <li>Cursor pagination for lists, and a rate limit on checkout and payment.</li>
+    <li>JSON logs with a request ID, <code>/livez</code> and <code>/readyz</code> health checks, and a clean shutdown that finishes current requests.</li>
+    <li>Settings are checked at startup. A missing setting stops the service with a clear error.</li>
+    <li>Photos upload straight from the browser to MinIO or S3 with a short-lived signed URL: up to 5 MB, JPEG, PNG or WebP.</li>
+    <li>Search uses Postgres full-text search, with trigram matching for typos.</li>
+  </ul>
+
+  <h3>Frontend standards</h3>
+  <ul>
+    <li>React with TypeScript, React Router, TanStack Query for server data, and react-hook-form with zod for forms.</li>
+    <li>The API client is generated from each service's OpenAPI file, so a renamed field fails the build instead of the page.</li>
+    <li>Every page has loading, empty and error states. Forms show which field is wrong.</li>
+    <li>Works on phones, works with the keyboard, and an automatic accessibility check runs in CI.</li>
+    <li>Auth0 tokens stay in memory, never in localStorage.</li>
+    <li><strong>One image for every environment:</strong> the app reads <code>/config.json</code> when it starts, and each environment's file sets its API and Auth0 values. Staging and prod can then reuse the dev image.</li>
+    <li>nginx sends security headers, including a Content Security Policy.</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Kind</th><th>Tool</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Unit</td><td>Vitest</td><td>A price with a discount adds up correctly</td></tr>
+      <tr><td>Database</td><td>Vitest + Testcontainers (real Postgres)</td><td>The reserve query refuses a 3rd item when 2 are left</td></tr>
+      <tr><td>API changes</td><td>oasdiff</td><td>Removing a field fails the PR unless its title is <code>feat!</code></td></tr>
+      <tr><td>End to end</td><td>Playwright</td><td>Log in, add to cart, pay, and stock drops by one</td></tr>
+      <tr><td>Race</td><td>k6</td><td>50 buyers chase 10 items. Exactly 10 orders, and stock ends at 0.</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>npm run seed</code> loads 4 categories, 40 products, one admin and one customer, so every environment starts with a working shop.</p>
+</section>
+
+<section id="flow">
+  <h2>How a change ships</h2>
+  <pre class="mermaid">
+sequenceDiagram
+  participant You
+  participant S as catalog-service
+  participant A as actions@v1
+  participant R as GHCR
+  participant K as k8s-manifests
+  participant C as Argo CD
+  You->>S: open PR
+  S->>A: node-ci-wc (test, scan)
+  You->>S: merge to main
+  S->>A: docker-build-wc
+  A->>R: push image, sign it
+  S->>A: deploy-wc
+  A->>K: start deploy.yml (GitHub App token)
+  K->>R: verify signature
+  K->>K: commit new digest to dev
+  C->>K: see commit, deploy dev
+  You->>K: run promote.yml to staging
+  You->>K: run promote.yml to prod, approve
+  C->>K: see commit, deploy
+  </pre>
+  <p>The image is built <strong>once</strong>. Staging and prod get the exact digest that ran in dev. To roll back the app, revert the commit in <code>k8s-manifests</code>.</p>
+  <p>After each deploy, a <strong>smoke test</strong> runs inside the cluster: log in, place an order, check the queue. Argo CD reports the result to GitHub, and <code>promote.yml</code> refuses any image whose test didn't pass.</p>
+  <div class="note"><strong>A revert does not undo a database change</strong><span>Make every migration work with both the old and the new code. Add the new column in one release, move the code to it in the next, and delete the old column last.</span></div>
+</section>
+
+<section id="actions">
+  <h2>The actions repo</h2>
+<pre><code>actions/
+├── .github/
+│   ├── workflows/
+│   │   ├── node-ci-wc.yml        shared: lint, types, tests, coverage, API change check, scans
+│   │   ├── docker-build-wc.yml   shared: build, scan, push, SBOM, sign
+│   │   ├── deploy-wc.yml         shared: ask k8s-manifests to deploy
+│   │   ├── self-test.yml         own: tests the shared files on every PR
+│   │   ├── pr-title.yml          own: checks fix / feat / feat!
+│   │   ├── release.yml           own: creates v1.4.0, moves v1
+│   │   └── move-major-tag.yml    own: manual rollback of v1
+│   ├── actions/
+│   │   ├── setup-node/action.yml   install Node, cache, npm ci
+│   │   └── trivy-scan/action.yml   one place for scan rules
+│   └── dependabot.yml
+├── test/sample-service/          tiny app used by self-test
+└── .releaserc.json               version rules</code></pre>
+  <h3>What each service has</h3>
+  <p>One file, <code>.github/workflows/pipeline.yml</code>. It passes values and contains no build logic.</p>
+<pre><code>name: pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions: {}
+
+jobs:
+  ci:
+    uses: ORG/actions/.github/workflows/node-ci-wc.yml@v1
+    permissions:
+      contents: read
+    with:
+      coverage_min: 70            # this service's own value
+
+  build:
+    if: github.ref == 'refs/heads/main'
+    needs: ci
+    uses: ORG/actions/.github/workflows/docker-build-wc.yml@v1
+    permissions:
+      contents: read
+      packages: write             # push to GHCR
+      id-token: write             # sign with OIDC, no key
+    with:
+      image: catalog-service
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    uses: ORG/actions/.github/workflows/deploy-wc.yml@v1
+    permissions:
+      contents: read
+    with:
+      service: catalog-service
+      digest: ${{ needs.build.outputs.digest }}
+    secrets:
+      DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}</code></pre>
+  <h3>Keeping the small actions on the same version</h3>
+  <p>The shared workflow downloads <code>setup-node</code> and <code>trivy-scan</code> from its own commit. A merge to <code>main</code> therefore reaches nobody until a release moves <code>v1</code>.</p>
+<pre><code>- uses: actions/checkout@FULL_SHA
+  with:
+    repository: ${{ job.workflow_repository }}   # ORG/actions
+    ref: ${{ job.workflow_sha }}                 # same commit as this workflow
+    path: .shared
+- uses: ./.shared/.github/actions/setup-node</code></pre>
+</section>
+
+<section id="change">
+  <h2>Where to change things</h2>
+  <p>Ask one question first: <strong>is this for one service or for all of them?</strong> For one service, change the value in its <code>pipeline.yml</code>. For all of them, change the <code>actions</code> repo.</p>
+  <div class="finder">
+    <label for="q">Find a change</label>
+    <input id="q" type="search" placeholder="Try: node, secret, scan, rollback" autocomplete="off">
+    <div id="changes"></div>
+    <p id="empty" hidden>No match. Try a shorter word, such as "input" or "image".</p>
+  </div>
+  <h3>Steps for any change in the actions repo</h3>
+  <ol>
+    <li>Make a branch in <code>actions</code>, for example <code>add-license-check</code>.</li>
+    <li>Edit the file. Give every new input a default.</li>
+    <li>Open a PR. <code>self-test.yml</code> runs the change on the sample service.</li>
+    <li>Try it for real. In a <code>catalog-service</code> test PR, use <code>node-ci-wc.yml@add-license-check</code>.</li>
+    <li>Merge with the right title. <code>release.yml</code> creates the version and moves <code>v1</code>.</li>
+    <li>Every service uses it on its <strong>next new run</strong>. If it breaks, run <code>move-major-tag.yml</code> with the last good version, then merge a fix.</li>
+  </ol>
+  <h3>Example: add an optional license check</h3>
+<pre><code># actions/.github/workflows/node-ci-wc.yml
+ on:
+   workflow_call:
+     inputs:
++      license_check:
++        type: boolean
++        default: false          # nobody is affected yet
+ ...
++      - name: License check
++        if: inputs.license_check
++        run: npx --yes license-checker-rseidelsohn@VERSION --production --failOn "GPL-3.0"
+
+# PR title:  feat(ci): Add optional license check   →  1.3.0 becomes 1.4.0
+
+# catalog-service/.github/workflows/pipeline.yml
+     with:
+       coverage_min: 70
++      license_check: true       # only catalog-service turns it on</code></pre>
+  <div class="note"><strong>Moving from v1 to v2</strong><span>The image signature contains the workflow's tag. Before any service switches, allow both <code>v1</code> and <code>v2</code> signers in <code>k8s-manifests</code>. Then move one service at a time, and remove <code>v1</code> last.</span></div>
+</section>
+
+<section id="auto">
+  <h2>What is automatic</h2>
+  <div class="tw"><table>
+    <thead><tr><th>When this happens</th><th>This runs by itself</th></tr></thead>
+    <tbody>
+      <tr><td>You open a PR in a service</td><td>Lint, types, tests, coverage, dependency and secret scans</td></tr>
+      <tr><td>You merge a service PR</td><td>Build, scan, push, sign, deploy to dev, run database migrations</td></tr>
+      <tr><td>You merge an <code>actions</code> PR</td><td>Version, release notes, <code>v1</code> moves</td></tr>
+      <tr><td>You open a PR in <code>k8s-manifests</code></td><td>Manifests are rendered and checked against the policies</td></tr>
+      <tr><td>You open a PR in <code>infra</code></td><td>Format check, validate, Trivy scan, and a read-only plan for AWS</td></tr>
+      <tr><td>Someone edits the cluster by hand</td><td>Argo CD puts it back to what git says</td></tr>
+      <tr><td>Every week</td><td>Dependabot opens update PRs for npm, Docker images and actions</td></tr>
+      <tr><td>Every midnight, India time</td><td>EKS is destroyed if it is still running</td></tr>
+      <tr><td>You run <code>make new-service NAME=cart-service</code></td><td>Code template, <code>pipeline.yml</code>, manifest folders and the Terraform entry are created</td></tr>
+    </tbody>
+  </table></div>
+  <h3>What stays manual</h3>
+  <ul>
+    <li><strong>Once:</strong> create the GitHub org, three GitHub Apps, the AWS account and the Auth0 tenant.</li>
+    <li><strong>GitHub settings:</strong> run <code>terraform apply</code> from your Mac, so no workflow holds admin rights over your repos.</li>
+    <li><strong>Each release:</strong> start the promotion to staging and prod, and approve prod.</li>
+  </ul>
+</section>
+
+<section id="security">
+  <h2>Security</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Risk</th><th>Protection</th><th>Prove it works</th></tr></thead>
+    <tbody>
+      <tr><td>Stolen AWS key</td><td>No keys exist. GitHub uses OIDC, with one role per job type.</td><td>Request the apply role from a feature branch. AWS refuses.</td></tr>
+      <tr><td>Leaked deploy token</td><td>The <code>deployer</code> App is installed only on <code>k8s-manifests</code> with Actions write. It can start workflows but can't push code. Its tokens last 1 hour.</td><td>Use its token to push a commit. GitHub refuses.</td></tr>
+      <tr><td>Stolen App key</td><td>The key is an environment secret that only <code>main</code> can read.</td><td>Print its length from a feature branch. The job is blocked.</td></tr>
+      <tr><td>Fake image</td><td>cosign signature made by your <code>docker-build-wc.yml</code>. <code>deploy.yml</code> checks the signature and the source repo. Kyverno checks the signature again in the cluster.</td><td>Run an unsigned image. Kyverno blocks it.</td></tr>
+      <tr><td>Hacked third-party action</td><td>Every action is pinned to a full commit SHA.</td><td>Add <code>@v4</code> in a PR. zizmor fails it.</td></tr>
+      <tr><td>Password pushed to git</td><td>GitHub push protection and gitleaks. Terraform secrets are encrypted with SOPS.</td><td>Commit a fake key on a test branch. The check fails.</td></tr>
+      <tr><td>Bad code reaches prod</td><td>Protected <code>main</code>, required checks, and prod approval in <code>k8s-manifests</code>.</td><td>Push straight to <code>main</code>. GitHub refuses.</td></tr>
+      <tr><td>Hacked container</td><td>Non-root user, read-only disk, no extra Linux rights, network policies.</td><td>Call Postgres from the <code>web-app</code> pod. It times out.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The two deployment GitHub Apps</h3>
+  <ul>
+    <li><code>deployer</code>: used by services to start <code>deploy.yml</code>. Permission: Actions write on <code>k8s-manifests</code>.</li>
+    <li><code>gitops-bot</code>: used only inside <code>k8s-manifests</code> to commit the new digest to its protected <code>main</code>. Permission: Contents write on that repo.</li>
+  </ul>
+  <div class="note"><strong>New GitHub repos use a new OIDC format</strong><span>Repos created after July 15, 2026 include ID numbers, so many AWS tutorials will fail for you. Your trust policy needs <code>repo:ORG@ORG_ID/infra@REPO_ID:environment:aws</code>. The old form was <code>repo:ORG/infra:environment:aws</code>.</span></div>
+</section>
+
+<section id="auth0">
+  <h2>Auth0 on the free plan</h2>
+  <p>Free includes 25,000 monthly users, 1 tenant and 5 Actions. <strong>Role management is not included</strong>, so you build the admin role yourself. This also teaches you how tokens work.</p>
+  <ol>
+    <li>Set <code>{"role": "admin"}</code> in your test user's <code>app_metadata</code>. Users can't edit this field themselves.</li>
+    <li>A small post-login Action copies the role into the access token.</li>
+    <li><code>catalog-service</code> and <code>order-service</code> check the token's signature, issuer, audience and role. A customer calling the admin API gets <code>403</code>.</li>
+  </ol>
+<pre><code>exports.onExecutePostLogin = async (event, api) => {
+  const role = event.user.app_metadata?.role ?? "customer";
+  api.accessToken.setCustomClaim("https://shop.example/role", role);
+};</code></pre>
+  <p>Terraform creates both login apps, the API and this Action. You'll learn login with PKCE, JWTs, scopes, custom claims and machine-to-machine access.</p>
+</section>
+
+<section id="cost">
+  <h2>Cost</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Item</th><th>Estimate</th></tr></thead>
+    <tbody>
+      <tr><td>GitHub, GHCR, Auth0, <code>kind</code></td><td>$0 with public repos</td></tr>
+      <tr><td>AWS base: one KMS key, Terraform state</td><td>About $1 a month</td></tr>
+      <tr><td>One 4-hour EKS session</td><td>About $1</td></tr>
+      <tr><td>EKS left running all month</td><td>About $155</td></tr>
+    </tbody>
+  </table></div>
+  <p>The EKS estimate uses us-east-1 prices for the control plane, two <code>t4g.medium</code> nodes, one load balancer and public IPs, with no NAT gateway.</p>
+  <div class="note"><strong>Don't rely only on the nightly destroy</strong><span>GitHub turns off scheduled workflows in public repos after 60 days without activity, and a destroy can fail. Set a $10 AWS budget alert first, and check the AWS console after every session.</span></div>
+</section>
+
+<section id="reliable">
+  <h2>Keeping it reliable</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Piece</th><th>What it does</th><th>Stage</th></tr></thead>
+    <tbody>
+      <tr><td>One-command setup</td><td><code>make up</code> builds the whole cluster from git. Delete it and get it back.</td><td>4</td></tr>
+      <tr><td>Smoke test gate</td><td>An Argo CD PostSync job tests the shop. A failed test blocks promotion.</td><td>5</td></tr>
+      <tr><td>Safe migrations</td><td>CI runs the old app version's tests against the new database schema.</td><td>5</td></tr>
+      <tr><td>Nightly image scan</td><td>Trivy scans the images running in prod, because new vulnerabilities appear after the build.</td><td>6</td></tr>
+      <tr><td>Backup and restore</td><td>A daily <code>pg_dump</code>. You delete the database on purpose and time the restore.</td><td>8</td></tr>
+      <tr><td>Canary release</td><td>Argo Rollouts sends the new version to a few pods first, and goes back by itself if errors rise.</td><td>8</td></tr>
+      <tr><td>Tracing</td><td>OpenTelemetry shows one order moving through the API, queue and worker.</td><td>8</td></tr>
+      <tr><td>Load test</td><td>k6 sends traffic and you watch the pods scale. It also runs the race test against staging.</td><td>8</td></tr>
+      <tr><td>Failure alerts</td><td>A failed deploy or broken service sends a message to your Discord or Slack.</td><td>8</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>The smoke test result needs a third GitHub App</strong>, <code>argocd-status</code>, which can only write commit statuses on <code>k8s-manifests</code>. Argo CD sends the result out, so GitHub never needs to reach your Mac.</p>
+  <h3>Make it easy to show</h3>
+  <ul>
+    <li>A README with one diagram and the commands to run it.</li>
+    <li>A short note for each big choice: what you picked, what you rejected and why.</li>
+    <li>A runbook for each alert: what it means and how to fix it.</li>
+    <li>A 5-minute video: a merge reaches prod, a fake image is blocked, and a bad release goes back by itself.</li>
+    <li>Your own numbers: time from merge to dev, rollback time and restore time.</li>
+  </ul>
+</section>
+
+<section id="stages">
+  <h2>Build order</h2>
+  <p>Finish each stage before starting the next. Expect roughly 12 to 16 weekends in total. Stages 1 to 6 already make a complete project.</p>
+  <ol class="stages">
+    <li><div><h3>Catalog on your Mac</h3><p><code>catalog-service</code>: categories with fields, products, stock and stock history, seed data, tests, a Dockerfile and Postgres.</p><p><strong>Done when:</strong> <code>docker compose up</code> works, and the reserve test refuses a 3rd item when 2 are left.</p></div></li>
+    <li><div><h3>The actions repo</h3><p><code>node-ci-wc.yml</code>, self-test, PR title check, releases and the <code>v1</code> tag.</p><p><strong>Done when:</strong> a <code>fix:</code> merge moves <code>v1</code>, and <code>catalog-service</code> picks it up with no edit.</p></div></li>
+    <li><div><h3>Build and sign</h3><p><code>docker-build-wc.yml</code>: scan, push to GHCR, SBOM and signature.</p><p><strong>Done when:</strong> <code>cosign verify</code> passes on your Mac.</p></div></li>
+    <li><div><h3>GitOps</h3><p><code>make up</code>, <code>kind</code>, Argo CD, <code>k8s-manifests</code>, the first two GitHub Apps and promotion.</p><p><strong>Done when:</strong> a merge reaches dev by itself, and prod waits for your approval.</p></div></li>
+    <li><div><h3>The full shop and Auth0</h3><p>order-service with cart, checkout, test payments and the outbox. Both React apps, photos, emails, login, the admin role, safe migrations and the smoke test gate.</p><p><strong>Done when:</strong> a customer can order and gets <code>403</code> on the admin API, and a failed smoke test blocks promotion.</p></div></li>
+    <li><div><h3>Lock it down</h3><p>Kyverno, network policies, nightly image scan, GitHub rules in Terraform.</p><p><strong>Done when:</strong> every "Prove it works" test that doesn't need AWS passes.</p></div></li>
+    <li><div><h3>AWS and EKS</h3><p>Budget alert first. Then OIDC, KMS, SQS, EKS, Pod Identity, API Gateway and the nightly destroy.</p><p><strong>Done when:</strong> the shop runs on EKS, and one command removes it.</p></div></li>
+    <li><div><h3>See it and break it</h3><p>Prometheus, Grafana, tracing, alerts, canary releases, a load test and a database restore.</p><p><strong>Done when:</strong> a bad release goes back by itself, and you restore a deleted database. Record this as your demo.</p></div></li>
+  </ol>
+  <p><strong>Your Mac is ready:</strong> Apple Silicon, 16 GB RAM and 64 GB free. Give Docker 8 GB. You only need to install <code>sops</code> and <code>cosign</code>. Images are built for arm64, so they run on your Mac and on EKS Graviton nodes.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions to approve</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Choice</th><th>Picked</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Where it runs</td><td><code>kind</code> daily, EKS for short sessions</td><td><code>kind</code> alone skips real AWS. EKS all month costs about $155.</td></tr>
+      <tr><td>Repos</td><td>Public</td><td>GitHub Free gives prod approvals and environment secrets only on public repos.</td></tr>
+      <tr><td>Image registry</td><td>GHCR, not ECR</td><td>It's free, and <code>kind</code> can pull without an AWS login that expires every 12 hours.</td></tr>
+      <tr><td>Releases</td><td>Promote one image, no <code>release</code> branch</td><td>Prod runs exactly what you tested.</td></tr>
+      <tr><td>Environments</td><td>dev, staging, prod</td><td>Adding e2e and test later is just more folders.</td></tr>
+      <tr><td>Queue</td><td>SNS to two SQS queues on EKS</td><td>catalog-service and notification-service both need order events.</td></tr>
+      <tr><td>Who adds products</td><td>Admins only</td><td>A multi-seller marketplace doubles the rules without new DevOps lessons.</td></tr>
+      <tr><td>Product options</td><td>Each colour or size is its own product</td><td>Simple stock. Variants can come later.</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Not included:</strong> real payments (test cards only), emails to real inboxes (Mailpit catches them), reviews, coupons, a custom domain, multi-region and a service mesh.</p>
+  <p class="muted">Sources: <a href="https://auth0.com/pricing.md">Auth0 pricing</a>, <a href="https://docs.github.com/en/actions/reference/security/oidc">GitHub OIDC</a>, <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/contexts">GitHub contexts</a>, <a href="https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows">reusable workflows</a>, <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments">GitHub environments</a>, <a href="https://kyverno.io/docs/policy-types/image-validating-policy/">Kyverno image policies</a>.</p>
+</section>
+</div>
+
+<script>
+// [what, files, PR title or "", kind, also change / watch out]
+const rows = [
+ ["Block breaking API changes in a service","That service's <code>pipeline.yml</code>, value <code>openapi_file: openapi.json</code>","","none","<code>node-ci-wc.yml</code> already runs oasdiff when this is set. Merge a breaking change only with a <code>feat!</code> title, and update both React apps first."],
+ ["Change coverage for one service","<code>catalog-service/.github/workflows/pipeline.yml</code>, value <code>coverage_min</code>","","none","Nothing in actions."],
+ ["Raise coverage for all services","<code>actions/…/node-ci-wc.yml</code>, default of <code>coverage_min</code>","feat!: Raise default coverage","major","Services below the new number would start failing."],
+ ["Change the Node version","<code>actions/…/node-ci-wc.yml</code>, default of <code>node_version</code>","feat!: Use a new Node version","major","Also change each service's <code>Dockerfile</code>. Try one service first by passing <code>node_version</code>."],
+ ["Add a new test or check step","<code>actions/…/node-ci-wc.yml</code>","feat(ci): Add license check","minor","Make it optional and off by default."],
+ ["Change scan rules for all services","<code>actions/.github/actions/trivy-scan/action.yml</code>","fix(scan): Correct scan settings","patch","Use <code>feat!</code> if the rules become stricter."],
+ ["Ignore one vulnerability in one service","<code>.trivyignore</code> in that service","","none","Write the reason and an expiry date beside it."],
+ ["Change how images are built or signed","<code>actions/…/docker-build-wc.yml</code>","feat(build): Add build option","minor","If you rename this file, update the signer in the Kyverno policy and <code>deploy.yml</code> first."],
+ ["Add an optional input","The <code>-wc.yml</code> file, under <code>workflow_call.inputs</code>, with a <code>default</code>","feat: Add new input","minor","Only services that want it pass it."],
+ ["Rename, remove or require an input","The <code>-wc.yml</code> file","feat!: Rename input","major","Allow the v2 signer, then move each service to <code>@v2</code>."],
+ ["Add a secret","The <code>-wc.yml</code> file, under <code>workflow_call.secrets</code>","feat: Accept new secret","minor","Create it in the service's environment and pass it by name in <code>pipeline.yml</code>. If you forget to pass it, it is empty and GitHub shows no error."],
+ ["Give a workflow more permissions","The <code>-wc.yml</code> file, job <code>permissions</code>","feat!: Require new permission","major","A shared workflow can't have more rights than its caller. Add the permission to every <code>pipeline.yml</code> first."],
+ ["Rename a job","The <code>-wc.yml</code> file","feat!: Rename CI job","major","Update the required check name in <code>infra/github/rulesets.tf</code>, or every PR waits forever."],
+ ["Change what is sent to k8s-manifests","<code>actions/…/deploy-wc.yml</code>","feat(deploy): Send new field","minor","Change <code>k8s-manifests/.github/workflows/deploy.yml</code> first, so it accepts old and new."],
+ ["Add a new service","Run <code>make new-service</code> in <code>infra</code>","","none","Nothing in actions. Add the service name to the allowed list in <code>deploy.yml</code>."],
+ ["Add an environment such as e2e","<code>k8s-manifests/apps/SERVICE/overlays/e2e</code>","","none","Nothing in actions. Add e2e to <code>promote.yml</code> and the Argo CD list."],
+ ["Change CPU, memory or replicas","<code>k8s-manifests/apps/SERVICE/overlays/ENV</code>","","none","Nothing in actions."],
+ ["Update a third-party action","Dependabot opens the PR with a new SHA","fix(deps): bump checkout","patch","Set Dependabot's prefix to <code>fix</code>. A <code>chore</code> title makes no release, so services never get the update."],
+ ["Change which titles make a release","<code>actions/.releaserc.json</code>","ci: Change release rules","no release","For allowed titles, also edit <code>pr-title.yml</code>."],
+ ["Rollback a bad actions release","Run <code>move-major-tag.yml</code> with the last good version","","none","Start a new run afterwards. Then merge a fix, because the next release moves <code>v1</code> forward again."]
+];
+const list = document.getElementById("changes"), q = document.getElementById("q"), empty = document.getElementById("empty");
+list.innerHTML = rows.map(([what, file, title, kind, also]) => `<div class="change"><div><h3>${what}</h3><span class="tag ${kind}">${kind === "none" ? "no actions PR" : kind}</span></div><dl><dt>Change</dt><dd>${file}</dd>${title ? `<dt>PR title</dt><dd><code>${title}</code></dd>` : ""}<dt>Also</dt><dd>${also}</dd></dl></div>`).join("");
+q.addEventListener("input", () => {
+  const term = q.value.trim().toLowerCase();
+  let shown = 0;
+  for (const el of list.children) { el.hidden = !el.textContent.toLowerCase().includes(term); if (!el.hidden) shown++; }
+  empty.hidden = shown > 0;
+});
+</script>
