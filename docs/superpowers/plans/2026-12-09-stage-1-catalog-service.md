@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Repo path: `~/Desktop/nitish/shop-platform/catalog-service`, git branch `main`. It's pushed to `github.com/ORG/catalog-service` after roadmap task 0.3.
+- Repo path: `~/Desktop/nitish/shop-platform/kartstack-catalog-service`, git branch `main`. It's pushed to `github.com/ORG/catalog-service` after roadmap task 0.3.
 - Node `26` (`.nvmrc`), `"type": "module"`, TypeScript `strict: true`. Commit `package-lock.json`. Install current stable versions; don't pin ranges by hand.
 - Port `3001`. Database: one Postgres 18 database named `catalog`.
 - Money: integer paise only. `price_paise` must be between `1` and `100000000`.
